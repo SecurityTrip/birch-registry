@@ -16,7 +16,12 @@
       "id": "birch-hub",
       "name": "Birch Hub",
       "repository": "SecurityTrip/birch-hub",
-      "releases": []
+      "releases": [
+        {
+          "version": "0.1.0",
+          "sums_sha256": "363db5de948296364ea0809c8fb01f1cda1acd2a6afa73ccc1115cbdd031ef75"
+        }
+      ]
     }
   ]
 }
