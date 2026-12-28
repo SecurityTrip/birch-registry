@@ -1,0 +1,9 @@
+/target/
+/artifacts/
+/out/
+.idea/
+.DS_Store
+.env
+*.key
+*.pem
+*.pk8

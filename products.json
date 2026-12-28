@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "products": [
+    {
+      "id": "birchpad",
+      "name": "Birchpad",
+      "repository": "SecurityTrip/Birchpad",
+      "releases": [
+        {
+          "version": "0.9.7",
+          "sums_sha256": "654794c3312882caea8aac22844d1b9ec30fd345d5e23ee0d9cc0eaaa5b13fe7"
+        }
+      ]
+    },
+    {
+      "id": "birch-hub",
+      "name": "Birch Hub",
+      "repository": "SecurityTrip/birch-hub",
+      "releases": []
+    }
+  ]
+}

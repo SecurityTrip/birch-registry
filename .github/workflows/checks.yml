@@ -1,0 +1,49 @@
+name: Birch Registry checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: registry-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked --all-targets
+      - run: cargo run --locked -- check --pins-only
+      - run: cargo run --locked --example prepare_demo -- target/demo-input
+      - run: cargo run --locked -- demo --input target/demo-input --timestamp 1800000000 --expires 1802592000 --out-dir target/demo
+      - run: cargo run --locked -- verify --input target/demo-input --catalog target/demo/catalog.json --trusted-keys target/demo/catalog.pub --now 1800000001
+
+  # Explicitly requested checks use the published artifacts with an ephemeral test key.
+  # Ordinary PRs never request a signing secret or follow artifact links in contributor data.
+  published-snapshot:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+      - run: python3 scripts/stage.py --out target/snapshot
+      - run: cargo run --locked -- check --input target/snapshot
+      - name: Check the signed envelope locally
+        shell: bash
+        run: |
+          stamp=$(date +%s)
+          cargo run --locked -- demo --input target/snapshot --timestamp "$stamp" --expires "$((stamp + 86400))" --out-dir target/check
+          cargo run --locked -- verify --input target/snapshot --catalog target/check/catalog.json --trusted-keys target/check/catalog.pub

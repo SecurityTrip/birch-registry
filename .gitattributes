@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+*.zip binary
+*.exe binary
+*.msi binary
+*.pkg binary
+*.dmg binary
+*-SHA256SUMS.txt -text
