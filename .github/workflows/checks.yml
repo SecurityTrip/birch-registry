@@ -27,9 +27,10 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked --all-targets
       - run: cargo run --locked -- check --pins-only
-      - run: cargo run --locked --example prepare_demo -- target/demo-input
-      - run: cargo run --locked -- demo --input target/demo-input --timestamp 1800000000 --expires 1802592000 --out-dir target/demo
-      - run: cargo run --locked -- verify --input target/demo-input --catalog target/demo/catalog.json --trusted-keys target/demo/catalog.pub --now 1800000001
+      # The Rust action restores target/ across runs. Demo output must always be new.
+      - run: cargo run --locked --example prepare_demo -- "${{ runner.temp }}/demo-input"
+      - run: cargo run --locked -- demo --input "${{ runner.temp }}/demo-input" --timestamp 1800000000 --expires 1802592000 --out-dir "${{ runner.temp }}/demo"
+      - run: cargo run --locked -- verify --input "${{ runner.temp }}/demo-input" --catalog "${{ runner.temp }}/demo/catalog.json" --trusted-keys "${{ runner.temp }}/demo/catalog.pub" --now 1800000001
 
   # Explicitly requested checks use the published artifacts with an ephemeral test key.
   # Ordinary PRs never request a signing secret or follow artifact links in contributor data.
@@ -39,11 +40,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - run: python3 scripts/stage.py --out target/snapshot
-      - run: cargo run --locked -- check --input target/snapshot
+      - run: python3 scripts/stage.py --out "${{ runner.temp }}/snapshot"
+      - run: cargo run --locked -- check --input "${{ runner.temp }}/snapshot"
       - name: Check the signed envelope locally
         shell: bash
         run: |
           stamp=$(date +%s)
-          cargo run --locked -- demo --input target/snapshot --timestamp "$stamp" --expires "$((stamp + 86400))" --out-dir target/check
-          cargo run --locked -- verify --input target/snapshot --catalog target/check/catalog.json --trusted-keys target/check/catalog.pub
+          cargo run --locked -- demo --input "${{ runner.temp }}/snapshot" --timestamp "$stamp" --expires "$((stamp + 86400))" --out-dir "${{ runner.temp }}/check"
+          cargo run --locked -- verify --input "${{ runner.temp }}/snapshot" --catalog "${{ runner.temp }}/check/catalog.json" --trusted-keys "${{ runner.temp }}/check/catalog.pub"
