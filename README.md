@@ -65,6 +65,14 @@ Use `--initial` instead of `--previous PREVIOUS` only for the first publication.
 
 Renew before expiry, for example weekly for a 30-day validity period. To withdraw a release, remove the pin and rebuild with a later timestamp. To restore a known-good selection, sign its reviewed inputs again with a later timestamp. Update both the release fallback and mirror. A previously cached document may remain valid until expiry. During key rotation configure both public keys, dual-sign during the transition, then retire the old key after consumers migrate.
 
+## Prepare a signed catalog in GitHub Actions
+
+[Prepare signed Birch catalog](.github/workflows/sign-catalog.yml) is a manual workflow for `SecurityTrip/birch-registry` on `main`. Configure the protected environment `registry-signing` to allow only `main` and require a release reviewer. Set its variable `BIRCH_REGISTRY_TRUSTED_KEYS` to the independent Registry public keys (standard base64, comma or whitespace separated). Set its secret `BIRCH_REGISTRY_SIGNING_KEYS` to one base64 seed per line, with a second line only during key rotation. Keep Hub self-update keys separate.
+
+Review the commit and the pins in `products.json`, then choose **Actions → Prepare signed Birch catalog → Run workflow** on `main`. Keep `mode=renew` for updates and renewals. The workflow fetches the [current catalog](https://github.com/SecurityTrip/birch-registry/releases/download/catalog/catalog.json) and requires a valid signature and a strictly newer timestamp. For the first publication only, the repository owner explicitly chooses `mode=initial`. The file must return HTTP 404 at its direct URL and the release metadata must confirm the absence of the asset. Investigate unexpected errors before trying again. Never bootstrap around a failed renewal.
+
+The job downloads the pinned public installers, verifies the files, signs a 30-day envelope through standard input and checks it again. Download the `birch-registry-catalog` workflow artifact within seven days. It contains only `catalog.json`. Check the file against the SHA-256 in the run summary. The workflow cannot publish a release. Before separate publication, ensure that the previous catalog has not changed since the run. Do not publish the artifact ZIP or use the demo catalog from the checks workflow.
+
 ## Development
 
 ```sh

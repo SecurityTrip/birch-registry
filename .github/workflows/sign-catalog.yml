@@ -1,0 +1,130 @@
+name: Prepare signed Birch catalog
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        description: Use initial only before the first catalog has been published
+        required: true
+        default: renew
+        options:
+          - renew
+          - initial
+
+permissions:
+  contents: read
+
+concurrency:
+  group: birch-registry-signing
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'SecurityTrip/birch-registry' && github.ref == 'refs/heads/main'
+    environment: registry-signing
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Acquire the exact prior publication or confirm first use
+        shell: bash
+        env:
+          BIRCH_REGISTRY_TRUSTED_KEYS: ${{ vars.BIRCH_REGISTRY_TRUSTED_KEYS }}
+        run: |
+          set -euo pipefail
+          test -n "$BIRCH_REGISTRY_TRUSTED_KEYS"
+          printf '%s\n' "$BIRCH_REGISTRY_TRUSTED_KEYS" > "$RUNNER_TEMP/registry.pub"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from urllib.error import HTTPError
+          from scripts.stage import fetch, require
+
+          mode = os.environ["MODE"]
+          require(mode in ("renew", "initial"), "Unknown signing mode")
+          initial = mode == "initial"
+          if initial:
+              require(os.environ["GITHUB_ACTOR"] == os.environ["GITHUB_REPOSITORY_OWNER"]
+                      and os.environ["GITHUB_TRIGGERING_ACTOR"] == os.environ["GITHUB_REPOSITORY_OWNER"],
+                      "Only the repository owner can bootstrap the catalog")
+
+          directory = Path(os.environ["RUNNER_TEMP"])
+          url = "https://github.com/SecurityTrip/birch-registry/releases/download/catalog/catalog.json"
+          try:
+              fetch(url, directory / "previous.json", 1024 * 1024)
+          except HTTPError as exc:
+              if not (initial and exc.code == 404 and exc.url == url):
+                  raise
+          else:
+              require(not initial, "Catalog already exists. Use renew.")
+
+          if initial:
+              api = "https://api.github.com/repos/SecurityTrip/birch-registry/releases/tags/catalog"
+              metadata = directory / "catalog-release.json"
+              try:
+                  fetch(api, metadata, 1024 * 1024)
+              except HTTPError as exc:
+                  if exc.code != 404 or exc.url != api:
+                      raise
+              else:
+                  release = json.loads(metadata.read_bytes())
+                  require(release["tag_name"] == "catalog"
+                          and all(asset["name"] != "catalog.json" for asset in release["assets"]),
+                          "Catalog asset already exists. Use renew.")
+          PY
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache: false
+      - name: Validate pins and stage the published installers
+        run: |
+          cargo build --locked
+          target/debug/birch-registry check --pins-only
+          python3 scripts/stage.py --out target/snapshot
+          target/debug/birch-registry check --input target/snapshot
+
+      - name: Sign a 30-day catalog
+        shell: bash
+        env:
+          BIRCH_REGISTRY_SIGNING_KEYS: ${{ secrets.BIRCH_REGISTRY_SIGNING_KEYS }}
+        run: |
+          set -euo pipefail
+          seeds="$BIRCH_REGISTRY_SIGNING_KEYS"
+          unset BIRCH_REGISTRY_SIGNING_KEYS
+          test -n "$seeds"
+          floor=(--previous "$RUNNER_TEMP/previous.json")
+          if [[ "$MODE" == initial ]]; then
+            floor=(--initial)
+          fi
+          stamp=$(date +%s)
+          printf '%s\n' "$seeds" | target/debug/birch-registry build \
+            --input target/snapshot --trusted-keys "$RUNNER_TEMP/registry.pub" \
+            --timestamp "$stamp" --expires "$((stamp + 30 * 86400))" \
+            "${floor[@]}" --out target/catalog.json
+
+      - name: Recheck the signature, publication time and package bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          floor=()
+          if [[ "$MODE" == renew ]]; then
+            floor=(--previous "$RUNNER_TEMP/previous.json")
+          fi
+          target/debug/birch-registry verify --input target/snapshot \
+            --trusted-keys "$RUNNER_TEMP/registry.pub" \
+            "${floor[@]}" --catalog target/catalog.json
+          sha256sum target/catalog.json >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: birch-registry-catalog
+          path: target/catalog.json
+          if-no-files-found: error
+          retention-days: 7
