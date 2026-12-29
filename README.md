@@ -4,7 +4,7 @@ English · [Русский](README.ru.md)
 
 Builds the signed installer catalog for `GET /v2/catalog` used by Birch Hub. The Rust CLI is offline. A separate optional script stages public GitHub releases. Neither tool runs installers, uploads files or updates a live service.
 
-[products.json](products.json) pins the checksum files for [Birchpad 1.0.0](https://github.com/SecurityTrip/Birchpad/releases/tag/v1.0.0) and [Birch Hub 0.1.0](https://github.com/SecurityTrip/birch-hub/releases/tag/v0.1.0). Hub self-updates use their own signing keys and `GET /v2/products/birch-hub/updates`. Birchpad keeps its existing v1 feed.
+[products.json](products.json) pins the checksum files for [Birchpad 1.0.0](https://github.com/SecurityTrip/Birchpad/releases/tag/v1.0.0) and [Birch Hub 0.1.1](https://github.com/SecurityTrip/birch-hub/releases/tag/v0.1.1). Hub self-updates use their own signing keys and `GET /v2/products/birch-hub/updates`. Birchpad keeps its existing v1 feed.
 
 ## Try a local catalog
 

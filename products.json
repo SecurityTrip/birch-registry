@@ -18,8 +18,8 @@
       "repository": "SecurityTrip/birch-hub",
       "releases": [
         {
-          "version": "0.1.0",
-          "sums_sha256": "363db5de948296364ea0809c8fb01f1cda1acd2a6afa73ccc1115cbdd031ef75"
+          "version": "0.1.1",
+          "sums_sha256": "d1c06d4b05c5a8241fe47743ae0054a35148271c6006a61ec790a273383a9176"
         }
       ]
     }

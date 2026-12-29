@@ -4,7 +4,7 @@
 
 Утилита собирает и проверяет подписанный каталог установщиков для `GET /v2/catalog`. Rust-программа работает с локальными файлами. Отдельный скрипт по запросу скачивает открытые файлы релизов GitHub. Установщики не запускаются, публикация и выкат в команды не входят.
 
-В [products.json](products.json) закреплены контрольные суммы файлов SHA256SUMS для [Birchpad 1.0.0](https://github.com/SecurityTrip/Birchpad/releases/tag/v1.0.0) и [Birch Hub 0.1.0](https://github.com/SecurityTrip/birch-hub/releases/tag/v0.1.0). Для самообновления Hub нужны отдельные ключи и документ `GET /v2/products/birch-hub/updates`. Действующий маршрут Birchpad v1 работает независимо.
+В [products.json](products.json) закреплены контрольные суммы файлов SHA256SUMS для [Birchpad 1.0.0](https://github.com/SecurityTrip/Birchpad/releases/tag/v1.0.0) и [Birch Hub 0.1.1](https://github.com/SecurityTrip/birch-hub/releases/tag/v0.1.1). Для самообновления Hub нужны отдельные ключи и документ `GET /v2/products/birch-hub/updates`. Действующий маршрут Birchpad v1 работает независимо.
 
 ## Локальная демонстрация
 
