@@ -1,0 +1,173 @@
+name: Renew signed Birch catalog
+
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        description: Check or renew if due. For immediate renewal select branch renewal-v1 as owner.
+        default: check
+        required: true
+        options: [check, auto, renew-now]
+  pull_request:
+    paths:
+      - ".github/workflows/renew.yml"
+      - "scripts/*renew*.py"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/renew.yml"
+      - "scripts/*renew*.py"
+
+permissions: {}
+
+# Manual releases and automatic renewals share a lock. The scheduler runs on
+# main but never receives the signing key or a contents-write token.
+concurrency:
+  group: ${{ github.ref == 'refs/heads/renewal-v1' && 'birch-registry-signing' || format('renew-{0}-{1}', github.event_name, github.ref) }}
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: /usr/bin/python3 -B -m unittest discover -s scripts -p 'test_renew*.py'
+
+  dispatch:
+    if: >-
+      github.repository == 'SecurityTrip/birch-registry' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Start the protected worker
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode || 'auto' }}
+        run: |
+          case "$MODE" in
+            check|auto) ;;
+            *) echo "::error::For immediate renewal select renewal-v1 instead of main"; exit 1 ;;
+          esac
+          gh workflow run renew.yml --repo "$GITHUB_REPOSITORY" --ref renewal-v1 -f "mode=$MODE"
+
+  inspect:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'SecurityTrip/birch-registry' &&
+      github.ref == 'refs/heads/renewal-v1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      renew: ${{ steps.plan.outputs.renew }}
+      digest: ${{ steps.plan.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Verify both sources and the files they describe
+        id: plan
+        env:
+          MODE: ${{ inputs.mode }}
+          TRUSTED_KEYS: ${{ vars.BIRCH_REGISTRY_TRUSTED_KEYS }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_PROTECTED" = true
+          case "$MODE" in
+            auto|check) ;;
+            renew-now)
+              test "$GITHUB_ACTOR" = "$GITHUB_REPOSITORY_OWNER"
+              test "$GITHUB_TRIGGERING_ACTOR" = "$GITHUB_REPOSITORY_OWNER" ;;
+            *) exit 1 ;;
+          esac
+          dir="$RUNNER_TEMP/publication"
+          state=$(/usr/bin/python3 -B scripts/renew_release.py inspect "$dir")
+          test "$state" = due || test "$state" = fresh
+          sha=$(sha256sum "$dir/previous.json" | cut -d' ' -f1)
+          echo "digest=$sha" >> "$GITHUB_OUTPUT"
+          if [[ "$MODE" == renew-now || ("$MODE" == auto && "$state" == due) ]]; then
+            echo "renew=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Mode $MODE, publication $state, SHA-256 $sha" >> "$GITHUB_STEP_SUMMARY"
+
+  sign:
+    needs: inspect
+    if: needs.inspect.outputs.renew == 'true'
+    environment: registry-renewal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    env:
+      TRUSTED_KEYS: ${{ vars.BIRCH_REGISTRY_TRUSTED_KEYS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Recheck publication before accessing the key
+        env:
+          PREVIOUS: ${{ needs.inspect.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DIR="$RUNNER_TEMP/renewal"
+          /usr/bin/python3 -B scripts/renew_release.py inspect "$DIR"
+          test "$(sha256sum "$DIR/previous.json" | cut -d' ' -f1)" = "$PREVIOUS"
+      - name: Sign only the new validity window
+        env:
+          RENEWAL_SIGNING_KEYS: ${{ secrets.BIRCH_REGISTRY_SIGNING_KEYS }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/renewal"
+          seeds="$RENEWAL_SIGNING_KEYS"
+          unset RENEWAL_SIGNING_KEYS
+          test -n "$seeds"
+          options=(--previous "$DIR/previous.json" --mirror "$DIR/mirror.json")
+          if [[ "$MODE" == renew-now ]]; then options+=(--force); fi
+          printf '%s\n' "$seeds" | /usr/bin/python3 -B scripts/renew_payload.py sign "${options[@]}" --out "$DIR/candidate.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: verified-renewal-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/renewal/*.json
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      contents: write
+    env:
+      TRUSTED_KEYS: ${{ vars.BIRCH_REGISTRY_TRUSTED_KEYS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: verified-renewal-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/renewal
+      - name: Verify, stage and replace only the existing metadata asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          options=()
+          if [[ "$MODE" == renew-now ]]; then options+=(--force); fi
+          /usr/bin/python3 -B scripts/renew_release.py publish "$RUNNER_TEMP/renewal" "${options[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Wait for the live API to serve identical bytes
+        run: /usr/bin/python3 -B scripts/renew_release.py mirror "$RUNNER_TEMP/renewal"
