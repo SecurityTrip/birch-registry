@@ -73,6 +73,12 @@ Review the commit and the pins in `products.json`, then choose **Actions → Pre
 
 The job downloads the pinned public installers, verifies the files, signs a 30-day envelope through standard input and checks it again. Download the `birch-registry-catalog` workflow artifact within seven days. It contains only `catalog.json`. Check the file against the SHA-256 in the run summary. The workflow cannot publish a release. Before separate publication, ensure that the previous catalog has not changed since the run. Do not publish the artifact ZIP or use the demo catalog from the checks workflow.
 
+## Automatic signature renewal
+
+[GitHub Actions](.github/workflows/renew.yml) checks the live document, API mirror and release assets daily at 06:41 UTC. Once the signature is seven days old or has at most 14 days left, a dedicated locked branch renews it for 30 days from signing and verifies the published bytes. Only the validity window and signatures can change. New versions, withdrawals and key rotation still require manual review.
+
+Use `check` to validate without publishing. The repository owner can run `renew-now` on `renewal-v1` for an early renewal. See the [operations guide in Russian](docs/renewal.md) for setup and recovery.
+
 ## Development
 
 ```sh
@@ -81,6 +87,6 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked --all-targets
 ```
 
-[CI](.github/workflows/checks.yml) exercises synthetic releases on Windows, Linux and macOS. A separate manually triggered job on main stages pinned public files. No publishing job is configured.
+[CI](.github/workflows/checks.yml) exercises synthetic releases on Windows, Linux and macOS. A separate manually triggered job on main stages pinned public files.
 
 Licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
