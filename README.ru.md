@@ -4,7 +4,7 @@
 
 Утилита собирает и проверяет подписанный каталог установщиков для `GET /v2/catalog`. Rust-программа работает с локальными файлами. Отдельный скрипт по запросу скачивает открытые файлы релизов GitHub. Установщики не запускаются, публикация и выкат в команды не входят.
 
-В [products.json](products.json) закреплена контрольная сумма файла SHA256SUMS из [Birchpad 0.9.7](https://github.com/SecurityTrip/Birchpad/releases/tag/v0.9.7). Карточка Birch Hub пока без пакетов. Для самообновления Hub нужны отдельные ключи и документ `GET /v2/products/birch-hub/updates`. Действующий маршрут Birchpad v1 работает независимо.
+В [products.json](products.json) закреплены контрольные суммы файлов SHA256SUMS для [Birchpad 1.0.0](https://github.com/SecurityTrip/Birchpad/releases/tag/v1.0.0) и [Birch Hub 0.1.0](https://github.com/SecurityTrip/birch-hub/releases/tag/v0.1.0). Для самообновления Hub нужны отдельные ключи и документ `GET /v2/products/birch-hub/updates`. Действующий маршрут Birchpad v1 работает независимо.
 
 ## Локальная демонстрация
 
@@ -21,7 +21,7 @@ cargo run --locked -- verify --input target/demo-input --catalog target/demo/cat
 
 ## Проверка опубликованного релиза
 
-Дополнительный скрипт на Python 3.10+ получает сведения о релизе, список сумм и установочные файлы. Для текущего набора объём восьми пакетов составляет около 345 МБ. Укажите новую папку для снимка релиза.
+Дополнительный скрипт на Python 3.10+ получает сведения о релизе, список сумм и установочные файлы. Общий объём 13 установочных пакетов — около 410 МБ. Укажите новую папку для снимка релиза.
 
 ```sh
 python scripts/stage.py --out target/snapshot
@@ -34,10 +34,10 @@ cargo run --locked -- check --input target/snapshot
 snapshot/
   products.json
   artifacts/
-    birchpad/v0.9.7/
+    birchpad/v1.0.0/
       release.json
-      birchpad-0.9.7-SHA256SUMS.txt
-      birchpad-0.9.7-windows-x64-setup.exe
+      birchpad-1.0.0-SHA256SUMS.txt
+      birchpad-1.0.0-windows-x64-setup.exe
       ...остальные установочные файлы релиза
 ```
 

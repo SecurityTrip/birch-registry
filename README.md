@@ -4,7 +4,7 @@ English · [Русский](README.ru.md)
 
 Builds the signed installer catalog for `GET /v2/catalog` used by Birch Hub. The Rust CLI is offline. A separate optional script stages public GitHub releases. Neither tool runs installers, uploads files or updates a live service.
 
-[products.json](products.json) pins the checksum file of [Birchpad 0.9.7](https://github.com/SecurityTrip/Birchpad/releases/tag/v0.9.7). Birch Hub has an empty release list until its first verified package is available. Hub self-updates use their own signing keys and `GET /v2/products/birch-hub/updates`. Birchpad keeps its existing v1 feed.
+[products.json](products.json) pins the checksum files for [Birchpad 1.0.0](https://github.com/SecurityTrip/Birchpad/releases/tag/v1.0.0) and [Birch Hub 0.1.0](https://github.com/SecurityTrip/birch-hub/releases/tag/v0.1.0). Hub self-updates use their own signing keys and `GET /v2/products/birch-hub/updates`. Birchpad keeps its existing v1 feed.
 
 ## Try a local catalog
 
@@ -21,7 +21,7 @@ The example generates text placeholders, including one update-only file which mu
 
 ## Check a published release
 
-The optional Python 3.10+ helper downloads only the selected checksum lists and installers from public releases. The currently selected eight packages total about 345 MB. Choose a new path for every snapshot.
+The optional Python 3.10+ helper downloads only the selected checksum lists and installers from public releases. The 13 selected installers total about 410 MB. Choose a new path for every snapshot.
 
 ```sh
 python scripts/stage.py --out target/snapshot
@@ -34,10 +34,10 @@ To work offline, prepare the same layout from local files and pass that director
 snapshot/
   products.json
   artifacts/
-    birchpad/v0.9.7/
+    birchpad/v1.0.0/
       release.json
-      birchpad-0.9.7-SHA256SUMS.txt
-      birchpad-0.9.7-windows-x64-setup.exe
+      birchpad-1.0.0-SHA256SUMS.txt
+      birchpad-1.0.0-windows-x64-setup.exe
       ...all other installers in this release
 ```
 
